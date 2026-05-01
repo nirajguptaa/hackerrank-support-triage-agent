@@ -1,74 +1,134 @@
-# Support Triage Agent — Code
+# HackerRank Orchestrate
 
-## Overview
+Starter repository for the **HackerRank Orchestrate** 24-hour hackathon (May 1–2, 2026).
 
-A terminal-based, corpus-grounded support triage agent for the HackerRank Orchestrate hackathon.
+Build a terminal-based AI agent that triages real support tickets across three product ecosystems; **HackerRank**, **Claude**, and **Visa** — using only the support corpus shipped in this repo.
 
-### Architecture
+Read [`problem_statement.md`](./problem_statement.md) for the full task spec, input/output schema, and allowed values, and [`evalutation_criteria.md`](./evalutation_criteria.md) for how submissions are scored.
+
+---
+
+## Contents
+
+1. [Repository layout](#repository-layout)
+2. [What you need to build](#what-you-need-to-build)
+3. [Where your code goes](#where-your-code-goes)
+4. [Quickstart](#quickstart)
+5. [Chat transcript logging](#chat-transcript-logging)
+6. [Submission](#submission)
+7. [Judge interview](#judge-interview)
+8. [Evaluation criteria](#evaluation-criteria)
+
+---
+
+## Repository layout
 
 ```
-main.py          — CLI entry point, orchestrates the pipeline
-corpus.py        — Walks data/ and loads all Markdown documents
-retriever.py     — TF-IDF (scikit-learn) retrieval with cosine similarity
-classifier.py    — Rule-based intent, product-area, and request-type classification
-escalation.py    — Escalation decision logic (keywords + confidence threshold)
-responder.py     — Grounded response synthesis from retrieved document sections
+.
+├── AGENTS.md                       # Rules for AI coding tools + transcript logging
+├── problem_statement.md            # Full task description and I/O schema
+├── README.md                       # You are here
+├── code/                           # ← Build your agent here
+│   └── main.py                     #   Entry point (rename/extend as you like)
+├── data/                           # Local-only support corpus (no network needed)
+│   ├── hackerrank/                 #   HackerRank help center
+│   ├── claude/                     #   Claude Help Center export
+│   └── visa/                       #   Visa consumer + small-business support
+└── support_issues/
+    ├── sample_support_issues.csv   # Inputs + expected outputs (for development)
+    ├── support_issues.csv          # Inputs only (run your agent on these)
+    └── output.csv                  # Write your agent's predictions here
 ```
 
-### Pipeline per ticket
+---
 
-1. **Company detection** — declared `company` field, with keyword inference fallback
-2. **Request type** — keyword rules → `product_issue / feature_request / bug / invalid`
-3. **Retrieval** — company-scoped TF-IDF search (top-5), global fallback if weak
-4. **Product area** — keyword rules over issue+subject, doc-category fallback
-5. **Escalation** — hard triggers (fraud, identity theft, prompt injection, low confidence)
-6. **Response** — relevant paragraphs extracted from top retrieved docs; no hallucination
-7. **Justification** — concise explanation with retrieval score + source
+## What you need to build
 
-## Requirements
+A terminal-based agent that, for each row in `support_issues/support_issues.csv`, produces:
 
-- Python 3.8+
-- scikit-learn
-- pandas (optional, only for exploratory use)
-- numpy
+| Column         | Allowed values                                          |
+| -------------- | ------------------------------------------------------- |
+| `status`       | `replied`, `escalated`                                  |
+| `product_area` | most relevant support category / domain area            |
+| `response`     | user-facing answer grounded in the provided corpus      |
+| `justification`| concise explanation of the routing/answering decision   |
+| `request_type` | `product_issue`, `feature_request`, `bug`, `invalid`    |
 
-## Setup
+Hard requirements (from `problem_statement.md`):
+
+- Must be **terminal-based**.
+- Must use **only the provided support corpus** (no live web calls for ground-truth answers).
+- Must **escalate** high-risk, sensitive, or unsupported cases instead of guessing.
+- Must avoid hallucinated policies or unsupported claims.
+
+Beyond that you are free to bring your own approach — RAG, vector DBs, tool use, structured output, agent frameworks, classical ML, or anything else.
+
+---
+
+## Where your code goes
+
+All of your work belongs in [`code/`](./code/). The repo ships with an empty `code/main.py` you can grow into your full agent — add more modules (`agent.py`, `retriever.py`, `classifier.py`, etc.) next to it as needed.
+
+Conventions:
+
+- Put a **README inside `code/`** describing how to install dependencies and run your agent.
+- Read secrets **from environment variables only** (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, …). Copy `.env.example` → `.env` (already gitignored) if you keep one. **Never hardcode keys.**
+- Be **deterministic** where possible. Seed any random sampling.
+- Write responses to `support_issues/output.csv`.
+
+---
+
+## Quickstart
+
+Clone this repository:
 
 ```bash
-# From repo root
-pip install scikit-learn numpy
-
-# Or use the requirements file:
-pip install -r code/requirements.txt
+git clone git@github.com:interviewstreet/hackerrank-orchestrate-may26.git
+cd hackerrank-orchestrate-may26
 ```
 
-## Run
+You are free to use any language or runtime. We recommend **Python**, **JavaScript**, or **TypeScript**.
 
-```bash
-# From repo root:
-python code/main.py
+---
 
-# With verbose output:
-python code/main.py --verbose
+## Chat transcript logging
 
-# Custom paths:
-python code/main.py \
-  --data ./data \
-  --tickets ./support_tickets/support_tickets.csv \
-  --output ./support_tickets/output.csv
-```
+This repo ships with an `AGENTS.md` that any modern AI coding tool (Cursor, Claude Code, Codex, Gemini CLI, Copilot, etc.) will read. It instructs the tool to append every conversation turn to a single shared log file:
 
-Output is written to `support_tickets/output.csv`.
+| Platform       | Path                                              |
+| -------------- | ------------------------------------------------- |
+| macOS / Linux  | `$HOME/hackerrank_orchestrate/log.txt`            |
+| Windows        | `%USERPROFILE%\hackerrank_orchestrate\log.txt`    |
 
-## Design decisions
+You don't need to do anything to enable it — just use your AI tool normally. You'll upload this `log.txt` as your chat transcript at submission time.
 
-- **Pure TF-IDF, no LLM**: Fully deterministic, zero external API calls, fast.
-- **Company-scoped retrieval**: Each company's docs are indexed separately; falls back to global index when company-specific score is weak.
-- **Hard escalation triggers**: Fraud, identity theft, account access, billing disputes, prompt injection → always escalated regardless of retrieval score.
-- **Low-confidence escalation**: Best cosine similarity < 0.10 → escalated rather than hallucinating.
-- **Grounded responses**: Only paragraphs from retrieved documents are used; no model knowledge.
+---
 
-## Secrets
+## Submission
 
-Read from environment variables only. Copy `.env.example` → `.env` if needed.
-Never hardcode API keys.
+Submit on the HackerRank Community Platform:
+<https://www.hackerrank.com/contests/hackerrank-orchestrate-may26/challenges/support-agent/submission>
+
+You will upload **three** files:
+
+1. **Code zip** — zip your `code/` directory and upload it. Exclude virtualenvs, `node_modules`, build artifacts, the `data/` corpus, and the `support_issues/` CSVs.
+2. **Predictions CSV** — your agent's output for `support_issues/support_issues.csv` (i.e. the populated `output.csv`).
+3. **Chat transcript** — the `log.txt` from the path in [Chat transcript logging](#chat-transcript-logging).
+
+---
+
+## Judge interview
+
+After a successful submission, your AI Judge interview will happen within a few hours after the hackathon ends. It will stay open for the next 4 hours. 
+
+The AI Judge will have access to your submission and may ask about your approach, decisions, and how you used AI while building your solution. The interview will be 30 minutes long, and keeping your camera on is mandatory.
+
+Results will be announced on May 15, 2026
+
+---
+
+## Evaluation criteria
+
+Submissions are scored across four dimensions: agent design (your `code/`), the AI Judge interview, output accuracy on `support_issues/output.csv`, and AI fluency from your chat transcript.
+
+See [`evalutation_criteria.md`](./evalutation_criteria.md) for the full rubric.
